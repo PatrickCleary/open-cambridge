@@ -63,3 +63,10 @@ export function splitPixelRatio(dpr, width, comparing) {
   const base = Math.min(dpr || 1, 1.65);
   return comparing && width < 700 ? Math.min(base, 1) : base;
 }
+
+// Spoken slider position: percent of the frame showing 1916, then the rest as Now.
+export function splitValueText(percent) {
+  const n = Math.round(Number(percent));
+  const v = Number.isFinite(n) ? n : 50;
+  return v + '% 1916, ' + (100 - v) + '% now';
+}

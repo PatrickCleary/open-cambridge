@@ -1,5 +1,5 @@
 import {shareLink,withoutPose,deliverLink,announce,MESSAGES} from './share.mjs'
-import {drawSplit,splitPixelRatio} from './split.mjs'
+import {drawSplit,splitPixelRatio,splitValueText} from './split.mjs'
 import {addSky} from './environment.mjs'
 import {createViewController} from './controller.mjs'
 import {badge} from './photo-badge.mjs'
@@ -44,7 +44,10 @@ function setSplit(on){
  refresh()
 }
 el('slide').oninput=()=>{
- el('divide').style.setProperty('--cut',el('slide').value+'%')
+ const v=el('slide').value
+ el('divide').style.setProperty('--cut',v+'%')
+ el('slide').setAttribute('aria-valuenow',v)
+ el('slide').setAttribute('aria-valuetext',splitValueText(v))
  dirty=true
 }
 el('slide').oninput()

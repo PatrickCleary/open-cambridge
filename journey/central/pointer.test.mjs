@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createViewController} from './controller.mjs'
-import {drawSplit, splitPixelRatio} from './split.mjs'
+import {drawSplit, splitPixelRatio, splitValueText} from './split.mjs'
 
 const options = {segment: {a: {east: -4, north: -16.5}, b: {east: 6, north: -16.5}}, startT: .4, era: 'then', dragDegPerPx: .1}
 
@@ -189,4 +189,11 @@ test('narrow screens cap the split pixel ratio at 1; wide screens keep the 1.65 
   assert.equal(splitPixelRatio(3, 390, false), 1.65)
   assert.equal(splitPixelRatio(undefined, 390, true), 1)
   assert.equal(splitPixelRatio(.75, 390, true), .75)
+})
+
+test('split value text names both eras and the 1916 share', () => {
+  assert.equal(splitValueText(50), '50% 1916, 50% now')
+  assert.equal(splitValueText(18), '18% 1916, 82% now')
+  assert.equal(splitValueText('82'), '82% 1916, 18% now')
+  assert.equal(splitValueText(NaN), '50% 1916, 50% now')
 })
