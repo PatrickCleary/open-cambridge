@@ -991,9 +991,9 @@ function controls() {
   };
   $("q").onkeydown = (e) => {
     if (e.key === "Enter") {
-      // A nearby number is a different address. Open it only when it is chosen.
+      // Open the first result, but never another street unless it is chosen.
       const btn = $("list").querySelector("button");
-      if (!hits[btn?.dataset.hit]?.nearby) btn?.click();
+      if (!hits[btn?.dataset.hit]?.elsewhere) btn?.click();
     }
     if (e.key === "Escape") $("list").replaceChildren();
   };

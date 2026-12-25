@@ -119,12 +119,18 @@ test("a missing number never opens the same number on another street", () => {
     ["7 Broadway", " Broadway", "7 Broadway Ter"],
   ]) {
     const found = search(text);
-    assert.ok(found.every((h) => h.nearby), text + " must be picked, not opened with Enter");
+    assert.ok(found.every((h) => h.nearby), text + " has no exact match");
+    // Enter opens the first result, so it must stay on the typed street.
+    assert.ok(!found[0].elsewhere, text);
     assert.match(found[0].label, new RegExp("^\\d+\\S*" + street + "$"), text);
     const at = found.findIndex((h) => h.label === other);
     assert.ok(at > 0, other + " is still offered");
+    assert.ok(found[at].elsewhere, other + " must be picked, not opened with Enter");
     assert.ok(found.slice(0, at).every((h) => h.label.endsWith(street)), other + " comes last");
   }
+  // With no nearby number to offer, the other street is still marked and has to be picked.
+  const far = createSearch([["500 Test St", "1-1", "F_1"], ["23 Mt Test St", "1-2", "F_2"]]);
+  assert.deepEqual(far("23 Test St").map((h) => [h.label, h.elsewhere]), [["23 Mt Test St", true]]);
   // The other street opens normally when it is the one typed.
   for (const text of ["23 Mt Pleasant St", "23 Mt Plesant St", "9 Cottage Park Ave"])
     assert.ok(!search(text)[0].nearby, text);

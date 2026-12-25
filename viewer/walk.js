@@ -1060,9 +1060,9 @@ function controls() {
       list.querySelector("button").focus();
     }
     if (e.key === "Enter") {
-      // A nearby number is a different address. Open it only when it is chosen.
+      // Open the first result, but never another street unless it is chosen.
       const btn = list.querySelector("button");
-      if (!found[btn?.dataset.hit]?.nearby) btn?.click();
+      if (!found[btn?.dataset.hit]?.elsewhere) btn?.click();
     }
     if (e.key === "Escape") {
       list.replaceChildren();

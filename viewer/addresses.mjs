@@ -1,7 +1,8 @@
 // Address search for the atlas and street viewer. House numbers match whole, so 245 never
 // finds 1245. MiniSearch corrects misspelled street names. It never sees a house number.
 // A number that is not on the typed street lists its neighbors, then the same number on a
-// street with a longer name. Both are marked nearby, so Enter will not open one.
+// street with a longer name. Both are marked nearby, and the other street is also marked
+// elsewhere so Enter will not open it.
 import MiniSearch from "minisearch";
 
 export const norm = (s) =>
@@ -235,7 +236,7 @@ export function createSearch(parcels, addresses = []) {
       .map((hit) => ({ ...hit, corrected: true }));
     if (corrected.length || number === null) return corrected;
     const elsewhere = names.length ? find(door + names[0], limit).others : others;
-    return [...neighbors(number, names[0] ?? street), ...elsewhere.map((hit) => ({ ...hit, nearby: true }))]
+    return [...neighbors(number, names[0] ?? street), ...elsewhere.map((hit) => ({ ...hit, nearby: true, elsewhere: true }))]
       .slice(0, limit);
   };
 }
