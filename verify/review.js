@@ -43,6 +43,14 @@ function correction(r){
   ].join("\n"));
   return form.href;
 }
+// Searching GitHub is a separate, explicit action. Opening a card never queries GitHub.
+function related(r){
+  const search=new URL("https://github.com/burhanazeem/open-cambridge/issues");
+  // Handwritten reports may say "row 14586" or "Footprint 14508" and omit the digest.
+  // Keep the snapshot on the card so readers can check which edition a result refers to.
+  search.searchParams.set("q",'is:issue ("row '+r.row+'" OR "Footprint '+r.row+'")');
+  return search.href;
+}
 function brief(r){
   $("title").textContent=(r.address||"Footprint")+" · row "+r.row;
   $("text").value=[
@@ -68,7 +76,7 @@ function paint(){
   $("results").replaceChildren();
   for(const r of selected.slice(offset,offset+size)){
     const card=make("section",""),info=make("div",""),facts=make("div",""),go=make("div","","go");
-    info.append(make("h2",r.address||"Unlabeled footprint"),make("small","#"+r.row+" · ID "+r.building+" · "+(r.map_lot?"Lot "+r.map_lot:"No primary lot")));
+    info.append(make("h2",r.address||"Unlabeled footprint"),make("small","#"+r.row+" · ID "+r.building+" · "+(r.map_lot?"Lot "+r.map_lot:"No primary lot")),make("small","Snapshot · Building dates CSV SHA-256 "+digest));
     const flags=r.flags.filter(k=>choices[k]&&k!=="from_2010"&&k!=="no_model"&&k!=="no_wall");
     facts.append(make("div",r.model_date?"Model date · "+r.model_date:"No matching 3D model"),make("small","Wall record · "+(r.wall||"unknown")));
     if(flags.length)facts.append(make("div",flags.map(k=>choices[k]).join(" · "),"flags"));
@@ -86,7 +94,8 @@ function paint(){
     for(const [name,source,checked] of r.sources){
       const a=link((name==="Assessment"?"Assessor card":"Source")+" ↗",source);a.title=name+" · checked "+checked;go.append(a);
     }
-    const task=make("button","Research help");task.onclick=()=>brief(r);go.append(task,link("Suggest a correction ↗",correction(r)));
+    const find=link("Find related issues ↗",related(r));find.title="Search open and closed issues for footprint row "+r.row+" in this snapshot";
+    const task=make("button","Research help");task.onclick=()=>brief(r);go.append(find,task,link("Suggest a correction ↗",correction(r)));
     card.append(info,facts,go);$("results").append(card);
   }
   const params=new URLSearchParams();if(q)params.set("q",$("q").value.trim());if(filter!=="all")params.set("filter",filter);
