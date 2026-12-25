@@ -128,7 +128,7 @@ class Batch {
 const neutral = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 neutral.userData.shared = true;
 const rgb = (v, t = 1) => [v * t, v * t, v * t];
-export function houses(group, near, skip, mats, plain, streets, x, y) {
+export function houses(group, near, skip, mats, plain, streets, x, y, study) {
   const groups = new Map();
   function batch(mat) {
     if (!groups.has(mat)) groups.set(mat, new Batch(mat));
@@ -136,6 +136,7 @@ export function houses(group, near, skip, mats, plain, streets, x, y) {
   }
   const decoration = relief(group, mats);
   for (const b of near) {
+    const replaceFront = !plain && study?.building === b;
     const row = b[4],
       official = models.get(row);
     if (skip.has(b[0])) continue;
@@ -206,6 +207,8 @@ export function houses(group, near, skip, mats, plain, streets, x, y) {
         q = verts[f[i + 1]],
         r = verts[f[i + 2]],
         pts = [p, q, r];
+      // Only trim the old entrance in the illustrated copy of this mesh.
+      if (replaceFront && pts.some(study.omitVertex)) continue;
       const a = q[0] - p[0],
         b1 = q[1] - p[1],
         c = q[2] - p[2],

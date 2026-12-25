@@ -4,8 +4,8 @@ import { drawPerimeters } from "./perimeters.js";
 import objects from "../walk/furniture.json";
 // Local station and leftward offset in feet from the centerline junction.
 export const atH = (s, t) => [3531.8 + 0.674 * s + 0.739 * t, -2085.4 - 0.739 * s + 0.674 * t];
-export function streetscape(group, streets, x, y, mats) {
-  drawPerimeters(group, streets.perimeters, x, y, mats);
+export function streetscape(group, streets, x, y, mats, omitRun) {
+  drawPerimeters(group, streets.perimeters, x, y, mats, omitRun);
   const control = drawFurniture(group, objects, x, y, mats);
   if (Math.hypot(x - 3531.8, y + 2085.4) > 680) return control;
   const post = [],

@@ -29,7 +29,7 @@ function boundsFor(data) {
   cache.set(data, rows);
   return rows;
 }
-export function drawPerimeters(group, ancillaries, x, y, mats) {
+export function drawPerimeters(group, ancillaries, x, y, mats, omitRun) {
   if (!ancillaries?.walls || !ancillaries?.fences) return;
   const boxes = [],
     foliage = [];
@@ -46,6 +46,7 @@ export function drawPerimeters(group, ancillaries, x, y, mats) {
   }
   for (const [left, right, bottom, top, id, kind, width, path] of boundsFor(ancillaries)) {
     if (left > x + radius || right < x - radius || bottom > y + radius || top < y - radius) continue;
+    if (omitRun?.(id, kind, path)) continue;
     const timber = id % 7 < 2;
     const tint = timber ? woodColors[id % 4] : metalColors[id % 4];
     const H = timber ? 3.25 : 3.1;

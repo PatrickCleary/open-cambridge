@@ -1,6 +1,8 @@
 import { places, placeFor, placeKey, matchPlaces, nearbyPlace, streetEntry } from "./places.mjs";
 import { placeView } from "./place-view.js";
 import { addLandmarks, landmarkFor, landmarks } from "./campus/landmarks.mjs";
+import { createFoundryFront, foundryDoor, foundryLot, foundryPhoto, foundryRow, oldFence,
+  isFoundry, oldVestibule } from "./foundry.mjs";
 import { reflectSky } from "./window-sky.js";
 import { recordsFor } from "./walk-records.js";
 import { setWallFinish, trialTextures } from "./oc-materials.js";
@@ -311,7 +313,10 @@ async function loadBlock(force = false) {
   groundMats = detail ? surfaces.mats : mats;
   drawGround(g, streets, water, x, y, groundMats);
   if (detail) surfaces.bake(g, group, x, y);
-  if (!state.plain) streetscape(g, streets, x, y, mats);
+  const foundry = !state.plain && hasModel(foundryRow) && group.find(isFoundry);
+  const study = foundry ? { building: foundry, omitVertex: oldVestibule } : null;
+  if (!state.plain) streetscape(g, streets, x, y, mats, foundry ? oldFence : null);
+  if (foundry) h.add(createFoundryFront());
   const finishGlass = detail ? mat => reflectSky(mat, lighting.windowSky) : null;
   if (finishGlass) {
     if (!surfaces.mats.glass.mat.userData.reflective) {
@@ -322,7 +327,7 @@ async function loadBlock(force = false) {
     }
   }
   const pilot = state.plain ? new Set() : addPilot(h, x, y, 485, finishGlass);
-  houses(h, addLandmarks(h, group, state.plain), pilot, groundMats, state.plain, streets, x, y);
+  houses(h, addLandmarks(h, group, state.plain), pilot, groundMats, state.plain, streets, x, y, study);
   if (!state.plain) {
     const flora = greenery(T, t, 0, { castShadows: true });
     const maxTrees = innerWidth < 650 ? 50 : 85;
@@ -945,6 +950,12 @@ async function jump(i, initial = false, targetRow, address) {
     pos = nav.advance(nav.nearest(5855, -2447, { dx: 1, dy: 1 }), -30);
     x = 5899;
     y = -2469;
+  } else if (isFoundry(target) && !state.roof) {
+    // Look between the street trees. Allow more room for the sign in portrait.
+    [x, y] = foundryDoor;
+    const portrait = innerWidth < innerHeight;
+    pos = targetPos(x - (portrait ? 32.5 : 27), y - 32, "Rogers St");
+    if (portrait) x -= 4;
   } else {
     // A corner lot can have doors on two streets. Face the one that was searched.
     approach(x, y, address ? splitAddress(address).street : p[0]);
@@ -954,6 +965,7 @@ async function jump(i, initial = false, targetRow, address) {
   if (i === home) state.yaw -= innerWidth < 640 ? 0.35 : 0.48;
   const dist = Math.hypot(x - s.x, y - s.y);
   state.tilt = clamp(Math.atan2((target?.[1] || 30) * 0.42 - 5, dist), 0.04, 0.42);
+  if (isFoundry(target) && !state.roof) state.tilt = Math.atan2(14, dist);
   if (i === home && state.light === "rain" && !state.plain && !state.roof) {
     // Frame the pavement as well as the roofs in the evening opening view.
     state.yaw -= innerWidth < 640 ? 0.42 : 0.14;
@@ -1019,6 +1031,12 @@ async function reportEvidence(panel, b, p) {
   }
   if (unavailable.length) append("small", "Unavailable here · " + unavailable.join(" and "));
   const campus = !state.plain && landmarkFor(b);
+  if (!state.plain && isFoundry(b) && hasModel(foundryRow)) {
+    const photo = append("a", "Foundry facade · City photo ↗");
+    photo.href = foundryPhoto;
+    photo.target = "_blank";
+    photo.rel = "noopener noreferrer";
+  }
   if (campus) {
     const source = append("a", campus.id === "668-32" ? "MIT Capital Projects ↗" : "Harvard University Archives ↗");
     source.href = campus.id === "668-32" ? "https://capitalprojects.mit.edu/node/34"
@@ -1050,14 +1068,16 @@ function describe(b) {
     matched = !!model && hasModel(b[4]);
   const line = (a, v) => "<dt>" + a + "</dt><dd>" + clean(v) + "</dd>";
   const landmark = !state.plain && landmarkFor(b);
-  const notes = landmark ? "Illustrative architecture. Choose Geometry for the city model." : pilot
+  const foundry = !state.plain && isFoundry(b) && matched;
+  const notes = foundry ? "Illustrated Rogers Street entrance. Choose Geometry for the 2018 city model."
+    : landmark ? "Illustrative architecture. Choose Geometry for the city model." : pilot
     ? "Custom facade study from Walk Cambridge. Check Geometry for the city record."
     : matched
       ? ""
       : "A registered city mesh is unavailable here.";
   let html =
     "<h2>" +
-    clean(landmark ? landmark.title : site) +
+    clean(foundry ? "The Foundry · " + site : landmark ? landmark.title : site) +
     "</h2>" +
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
       ' in 3D →</a>' + (landmark.id === "668-32" ?
@@ -1205,6 +1225,15 @@ function controls() {
         .filter((i) => i !== -1)
         .map((i) => ({ lot: i, label: P[i][0] }));
     } else hits = search(q.value);
+    if (query.length >= 3 && ["thefoundry", "foundry101", "cambridgefoundry"].some(name => name.startsWith(query))) {
+      const b = byRow.get(foundryRow);
+      if (isFoundry(b)) {
+        const lot = b[5][0]?.[0];
+        if (P[lot]?.[2] === foundryLot)
+          hits = [{ lot, label: "The Foundry · 101 Rogers St", building: b[0] },
+            ...hits.filter(h => h.lot !== lot && !h.corrected && !h.nearby)];
+      }
+    }
     const campus = landmarks.filter(l => !query || (query.length >= 3 && l.search.split(" ").some(name => name.startsWith(query))));
     const tunnels = !query || (query.length >= 3 && ["tunnels", "mittunnels", "statatunnels", "mit", "stata"].some(name => name.startsWith(query)));
     const matches=matchPlaces(query);
@@ -1489,7 +1518,7 @@ function controls() {
     showMode();
     setWalk(false);
     await loadBlock(true);
-    if (chosen && landmarkFor(chosen)) describe(chosen);
+    if (chosen && (landmarkFor(chosen) || isFoundry(chosen))) describe(chosen);
     trees.visible = !state.roof;
   }
   for (const name of ["textures", "grade"]) {
