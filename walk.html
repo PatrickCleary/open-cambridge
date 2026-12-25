@@ -86,6 +86,18 @@
       #scene:active {
         cursor: grabbing;
       }
+      #crosshair {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        margin: -3px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 1.5px #0008;
+        pointer-events: none;
+      }
       #backdrop {
         position: fixed;
         inset: 0;
@@ -794,8 +806,9 @@
     <canvas
       id="scene"
       tabindex="0"
-      aria-label="Three-dimensional Cambridge. Drag to look around. Use W and S to move along a street. Click a building to inspect its sources."
+      aria-label="Three-dimensional Cambridge. Drag to look around, or enable mouse capture in Display and press Escape to release it. Use W, A, S and D to walk relative to the view, and the left and right arrow keys to turn. Click a building to inspect its sources."
     ></canvas>
+    <div id="crosshair" aria-hidden="true" hidden></div>
     <div id="trainTip" role="tooltip" hidden></div>
     <div id="backdrop"></div>
     <header>
@@ -843,6 +856,7 @@
           <summary>Display</summary>
           <div id="placeOptions" class="card">
             <label><input id="slowWalk" type="checkbox"> Stroll at walking pace</label>
+            <label><input id="mouseLook" type="checkbox"> Capture mouse on click (Esc to exit)</label>
             <div id="citySettings">
               <label><input id="grade" type="checkbox" checked> Film contrast</label>
               <label><input id="textures" type="checkbox" checked> Brick and clapboard detail</label>
@@ -917,6 +931,6 @@
         <a href="Cambridge.html">Back to the atlas</a>
       </section>
     </div>
-    <script defer src="walk/app.js?v=f877e51857"></script>
+    <script defer src="walk/app.js?v=6ac8899e5c"></script>
   </body>
 </html>
