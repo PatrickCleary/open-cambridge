@@ -112,6 +112,12 @@
       "time": "Vehicle measurement time, feed generation time and retrieval time kept separately",
       "scope": "Requested from the browser only while live trains or buses are shown. The map draws reported points; the street view lays train cars along the nearest service shape in the reported direction and draws each bus at its reported point and bearing."
     },
+    "bike-share": {
+      "kind": "observation", "status": "probe", "optional": true,
+      "depends": [], "files": ["viewer/bikes.js", "viewer/walk-bikes.js"],
+      "time": "Each station's own report time. Counts older than one hour are not shown.",
+      "scope": "Bike share stations in Cambridge with bikes and open docks, from the public GBFS feed. Requested from the browser only while shown; no copy is kept. The street view assumes the direction of each row and which docks are full."
+    },
     "vehicle-playback": {
       "kind": "presentation", "status": "planned", "optional": true,
       "depends": ["scheduled-service", "vehicle-positions"], "files": [],

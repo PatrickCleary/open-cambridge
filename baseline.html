@@ -197,6 +197,11 @@
       #busKey #busDetail { color: var(--ink); font-weight: 550; }
       #busVariants { margin: 6px 0; padding-left: 16px; }
       #busKey #busPick:empty { display: none; }
+      #bikesKey { width: 100%; margin: 10px 0 2px; background: #e9f0f5; border-radius: 10px; padding: 11px 12px; }
+      #bikesKey p, #bikesKey a { font-size: 12px; }
+      #bikesKey strong { font: 21px/1.1 Georgia, serif; }
+      #bikesKey #bikesDetail { color: var(--ink); font-weight: 550; }
+      #bikesKey #bikesPick:empty { display: none; }
       #railTip {
         position: absolute; z-index: 5; max-width: 300px; pointer-events: none;
         background: #fffdf4f2; border: 1px solid #c9c2ad; border-radius: 9px; padding: 9px 11px;
@@ -754,6 +759,16 @@ dialog{background:#fcf4e5}
             <a href="data/bus-routes.json" target="_blank" rel="noopener">Routes, variants and stops ↗</a> ·
             <a href="layers/README.md#buses-on-the-map" target="_blank" rel="noopener">How this works ↗</a>
           </div>
+          <label><input type="checkbox" id="bikes" />Bike share</label>
+          <p id="bikesError" role="alert" hidden>Bike share layer unavailable. Select it again to retry.</p>
+          <div id="bikesKey" hidden>
+            <strong>Bike share</strong>
+            <p>Stations in Cambridge, updated every minute. A fuller blue ring means more bikes and fewer open docks. Zoom in for bike counts.</p>
+            <p id="bikesDetail" aria-live="polite">Loading…</p>
+            <p id="bikesPick" aria-live="polite"></p>
+            <a href="https://bluebikes.com/system-data" target="_blank" rel="noopener">Data from Bluebikes ↗</a> ·
+            <a href="layers/README.md#bike-share-stations" target="_blank" rel="noopener">How this works ↗</a>
+          </div>
           <div id="colorKey" hidden></div>
           <div id="guide" hidden></div>
           <button id="review" hidden style="margin: 8px 0 0; width: 100%; font-size: 12px">
@@ -845,6 +860,6 @@ dialog{background:#fcf4e5}
       </p>
       <form method="dialog"><button class="primary">Close</button></form>
     </dialog>
-    <script src="viewer/baseline.js?v=20261225n" defer></script>
+    <script src="viewer/baseline.js?v=20261225p" defer></script>
   </body>
 </html>

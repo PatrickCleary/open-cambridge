@@ -115,6 +115,20 @@ python3 -m unittest layers.test_bus
 node --test viewer/bus.test.mjs viewer/walk-buses.test.mjs
 ```
 
+## Bike share stations
+
+The **Bike share** layer on the [parcel map](../baseline.html#place=city&bikes=1&air=0) shows the stations the feed lists in Cambridge. Each is a ring filled by its share of bikes to open docks, with its number of bikes inside once zoomed in. Hover over a station, or select it, for its bikes, electric bikes, open docks and the time it reported.
+
+Places and counts both come from the public [Bluebikes GBFS feed](https://gbfs.lyft.com/gbfs/2.3/bos/en/station_status.json), read by the browser without a key and only while the layer is on: counts every minute, which is how often the feed changes, and the station list once an hour. No copy is kept here, so there is nothing to rebuild when a station moves. The [data license](https://bluebikes.com/data-license-agreement) allows use inside a project like this one. It does not allow publishing the data as a dataset of its own, or using the Bluebikes name or logo as a brand. This project is not affiliated with Bluebikes.
+
+Some stations stop reporting for hours, and the feed then lists all their bikes as out of service. A station with no report in the last hour is a dashed gray ring with no count, never an empty station. Stations just across the line in Somerville, Arlington or Boston are left out.
+
+In the [street view](../walk.html?bikes=1), **Bike share stations** under **Display** draws each station near you as a row of docks holding as many bikes as it reports, with the count on a badge. Bikes out of service are gray. The feed gives one point per station, so the rest is assumed: the row runs along the nearest City street, docks are 2.5 feet apart, and bikes fill from the pillar end. A row reported in the roadway moves to the nearest curb. Where a building or a side street is in the way, it slides up to 45 feet or turns to fit.
+
+```sh
+node --test viewer/bikes.test.mjs viewer/walk-bikes.test.mjs
+```
+
 ## Build the next layer
 
 | Question | Evidence and implementation |

@@ -67,7 +67,8 @@ export const vehiclesUrl = routes => "https://api-v3.mbta.com/vehicles?filter[ro
 
 // One polling session per viewer. Invalidate previous responses even if a request
 // completes after the user switches layers or reopens Live.
-export function liveSession(receive, request = fetchLive) {
+// wait(error) is the time to the next request.
+export function liveSession(receive, request = fetchLive, wait = () => LIVE_EVERY_MS) {
   let current, timer;
   function stop() {
     clearTimeout(timer);
@@ -86,7 +87,7 @@ export function liveSession(receive, request = fetchLive) {
       clearTimeout(timeout);
     }
     if (controller !== current) return;
-    timer = setTimeout(poll, LIVE_EVERY_MS);
+    timer = setTimeout(poll, wait(error));
     receive(vehicles, error);
   }
   return { stop, start() { stop(); return poll(); } };

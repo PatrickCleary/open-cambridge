@@ -28,6 +28,8 @@ import { walkTrains } from "./walk-trains.js";
 import { trainCard } from "./rail.js";
 import { walkBuses } from "./walk-buses.js";
 import { busCard } from "./bus.js";
+import { walkBikes, roadway } from "./walk-bikes.js";
+import { bikeCard } from "./bikes.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("scene"),
   mini = $("mini"),
@@ -113,6 +115,9 @@ let trains = null,
 let buses = null,
   busesLoading = null,
   busCount = 0;
+// Bike share stations (viewer/walk-bikes.js).
+let bikes = null, bikesFailure = false,
+  tipStation = false;   // whether the open card is a station's, which trains and buses must not close
 // The card for the train car under the pointer, as on the parcel map (viewer/rail.js trainCard).
 function trainAt(x, y) {
   if (!trains?.visible || localView) return null;
@@ -124,11 +129,20 @@ function busAt(x, y) {
   ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), cam);
   return buses.pick(ray);
 }
-// A train car or a bus under the pointer, trains first.
-const vehicleAt = (x, y) => trainAt(x, y) || busAt(x, y);
+// A station counts only where no building is in front of it, so it never takes a building's click.
+function stationAt(x, y) {
+  if (!bikes?.visible || localView) return null;
+  ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), cam);
+  const found = bikes.pick(ray);
+  return found && !(ray.intersectObject(solids, true)[0]?.distance < found.distance) ? found : null;
+}
+// A train car, bus or bike share station under the pointer, in that order.
+const vehicleAt = (x, y) => trainAt(x, y) || busAt(x, y) || stationAt(x, y);
 function showTrainCard(info, x, y) {
   const tip = $("trainTip");
+  tipStation = !!info?.station;
   if (!info) return void (tip.hidden = true);
+  if (info.station) return showCard(bikeCard(info.station), x, y);
   if (info.bus) return showCard(busCard(info.route, info.vehicle), x, y);
   const route = trains.data.routes.find((r) => r.id === info.route);
   const card = trainCard({ fleet: trains.fleet, vehicle: info.vehicle, routeName: route?.name || info.route, car: info,
@@ -194,6 +208,19 @@ async function showBuses(on) {
   if (buses) buses.visible = on;
   if (!on) {
     busFailure = false;
+    $("trainTip").hidden = true;
+  }
+  dirty = true;
+}
+function showBikes(on) {
+  const url = new URL(location.href);
+  if (on) url.searchParams.set("bikes", "1");
+  else url.searchParams.delete("bikes");
+  history.replaceState(null, "", url);
+  if (on) bikes ??= walkBikes(city, nav, (x, y) => walls.inside(x, y), roadway(streets.roads));
+  if (bikes) bikes.visible = on;
+  if (!on) {
+    bikesFailure = false;
     $("trainTip").hidden = true;
   }
   dirty = true;
@@ -796,7 +823,7 @@ function frame() {
     const s = at(), n = trains.update(s.x, s.y);
     if (trains.error && !trainFailure) notice("Live trains unavailable. Retrying automatically.");
     trainFailure = !!trains.error;
-    if ((!n && !busCount) || trainFailure) $("trainTip").hidden = true;
+    if (((!n && !busCount) || trainFailure) && !tipStation) $("trainTip").hidden = true;
     if (n || trainCount) dirty = true;
     trainCount = n;
   }
@@ -804,9 +831,18 @@ function frame() {
     const s = at(), n = buses.update(s.x, s.y);
     if (buses.error && !busFailure) notice("Live buses unavailable. Retrying automatically.");
     busFailure = !!buses.error;
-    if ((!n && !trainCount) || busFailure) $("trainTip").hidden = true;
+    if (((!n && !trainCount) || busFailure) && !tipStation) $("trainTip").hidden = true;
     if (n || busCount) dirty = true;
     busCount = n;
+  }
+  if (bikes?.visible && !localView) {
+    const s = at();
+    if (bikes.update(s.x, s.y)) {
+      dirty = true;
+      if (tipStation) $("trainTip").hidden = true;
+    }
+    if (bikes.error && !bikesFailure) notice("Live bike counts unavailable. Retrying automatically.");
+    bikesFailure = !!bikes.error;
   }
   if (dirty) draw();
   requestAnimationFrame(frame);
@@ -1386,7 +1422,7 @@ function controls() {
   let hoverWait = 0;
   canvas.onpointermove = (e) => {
     if (!pointer) {
-      if (e.pointerType === "mouse" && (trains?.visible || buses?.visible) && performance.now() - hoverWait > 80) {
+      if (e.pointerType === "mouse" && (trains?.visible || buses?.visible || bikes?.visible) && performance.now() - hoverWait > 80) {
         hoverWait = performance.now();
         showTrainCard(vehicleAt(e.clientX, e.clientY), e.clientX, e.clientY);
       }
@@ -1579,6 +1615,9 @@ function controls() {
       notice("Live buses could not load.");
     });
   if ($("buses").checked) $("buses").onchange({ target: $("buses") });
+  $("bikes").checked = new URLSearchParams(location.search).get("bikes") === "1";
+  $("bikes").onchange = (e) => showBikes(e.target.checked);
+  if ($("bikes").checked) showBikes(true);
   $("slowWalk").onchange = (event) => setPace(event.target.checked ? "stroll" : 1);
   $("surfaces").onchange = (e) => {
     state.textured = e.target.checked;
