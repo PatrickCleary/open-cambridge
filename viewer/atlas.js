@@ -990,7 +990,11 @@ function controls() {
       '<div style="padding:12px">No match. Try another number, street or map–lot code.</div>';
   };
   $("q").onkeydown = (e) => {
-    if (e.key === "Enter") $("list").querySelector("button")?.click();
+    if (e.key === "Enter") {
+      // A nearby number is a different address. Open it only when it is chosen.
+      const btn = $("list").querySelector("button");
+      if (!hits[btn?.dataset.hit]?.nearby) btn?.click();
+    }
     if (e.key === "Escape") $("list").replaceChildren();
   };
   $("list").onclick = (e) => {

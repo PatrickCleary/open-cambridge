@@ -12,9 +12,14 @@ class AddressTests(unittest.TestCase):
         self.linked, self.points, self.skipped = addresses.link(
             self.addresses, addresses.rows(addresses.PARCELS))
 
-    def test_every_address_is_searchable(self):
-        self.assertEqual(self.skipped, 0)
-        self.assertEqual(len(self.linked) + len(self.points), len(self.addresses))
+    def test_nearly_every_address_has_a_lot(self):
+        # The weekly update can bring in a few rows that have no coordinates yet.
+        self.assertLess(self.skipped, 20)
+        self.assertLess(len(self.points), 0.01 * len(self.addresses))
+        self.assertEqual(len(self.linked) + len(self.points) + self.skipped, len(self.addresses))
+
+    def test_built_pages_hold_the_current_list(self):
+        self.assertEqual(addresses.embed(write=False), [])
 
     def test_points_match_state_plane_parcels(self):
         # A loc_id is a point in its parcel, written in state-plane feet.

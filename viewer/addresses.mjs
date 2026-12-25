@@ -1,5 +1,6 @@
-// Address search for the street viewer. House numbers match whole, so 245 never finds 1245.
-// MiniSearch corrects misspelled street names. It never sees a house number.
+// Address search for the atlas and street viewer. House numbers match whole, so 245 never
+// finds 1245. MiniSearch corrects misspelled street names. It never sees a house number.
+// A number that does not exist lists its neighbors, marked nearby so Enter will not open one.
 import MiniSearch from "minisearch";
 
 export const norm = (s) =>
@@ -123,6 +124,14 @@ function streetSpeller(entries) {
   };
 }
 
+// Whether one number is the other with a single digit missing, such as 103 and 1103.
+function digitApart(a, b) {
+  const [short, long] = [String(a), String(b)].sort((x, y) => x.length - y.length);
+  return long.length === short.length + 1 && [...long].some((_, i) => long.slice(0, i) + long.slice(i + 1) === short);
+}
+// A repeated digit is the likelier slip. 1103 repeats the 1 in 103.
+const sameDigits = (a, b) => String(a).replace(/(.)\1+/g, "$1") === String(b).replace(/(.)\1+/g, "$1");
+
 // parcels: [address, map-lot, loc_id, ...]. addresses: [address, loc_id, building_id], or
 // [address, "", building_id, x, y] for a door without a lot. Those results have a point and no lot.
 export function createSearch(parcels, addresses = []) {
@@ -167,15 +176,49 @@ export function createSearch(parcels, addresses = []) {
       .slice(0, limit)
       .map(({ e }) => ({ lot: e.lot, label: e.label, building: e.building, point: e.point }));
   }
+  // Real doors for a number that is not on the street. Up to four neighbors, nearest first,
+  // then up to two that are one missing or added digit away.
+  function neighbors(number, street) {
+    const key = norm(street);
+    if (key.length < 3) return [];
+    const onStreet = entries.filter((e) => e.number !== null && e.streets.some((s) => s.startsWith(key)));
+    const closest = (test) => {
+      const found = onStreet.filter(test);
+      return found.length ? found : null;
+    };
+    // Prefer the street exactly as typed, then one that starts that way, then a later word.
+    const doors = closest((e) => e.streets[0] === key || e.streets[1] === key)
+      ?? closest((e) => e.streets[0].startsWith(key) || e.streets[1].startsWith(key)) ?? onStreet;
+    const gap = (e) => Math.abs(e.number - number);
+    const pick = (list, count, chosen) => {
+      for (const e of list) {
+        if (count === 0) break;
+        if (chosen.some((c) => c.number === e.number && c.streets[0] === e.streets[0])) continue;
+        chosen.push(e);
+        count--;
+      }
+      return chosen;
+    };
+    // At the same number, prefer a lot to a bare point and a plain number to 245-A.
+    const order = (a, b) => gap(a) - gap(b) || a.number - b.number ||
+      Boolean(a.point) - Boolean(b.point) || a.suffix.length - b.suffix.length;
+    const near = pick(doors.filter((e) => gap(e) <= 100).sort(order), 4, []);
+    const slips = doors.filter((e) => digitApart(e.number, number)).sort((a, b) =>
+      sameDigits(b.number, number) - sameDigits(a.number, number) || order(a, b));
+    return pick(slips, 2, near)
+      .map((e) => ({ lot: e.lot, label: e.label, building: e.building, point: e.point, nearby: true }));
+  }
   return function search(text, limit = 30) {
     const hits = find(text, limit);
     if (hits.length) return hits;
     const typed = text.split(",")[0].trim();
     const { number, suffix, street } = splitAddress(typed);
     const door = number === null ? "" : number + suffix + " ";
-    return spell(street)
+    const names = spell(street);
+    const corrected = names
       .flatMap((name) => find(door + name, limit))
       .slice(0, limit)
       .map((hit) => ({ ...hit, corrected: true }));
+    return corrected.length || number === null ? corrected : neighbors(number, names[0] ?? street);
   };
 }

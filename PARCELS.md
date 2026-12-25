@@ -30,9 +30,13 @@ Open `data/cambridge-parcels-fy2027.csv` as UTF-8. Import identifiers as text, p
 
 ## Address search
 
-The CDD layer gives each parcel one address, so other doors on the same lot are missing. The atlas and street viewer also search the City's [Master Addresses List](https://data.cambridgema.gov/d/vup6-kpwv), stored in `data/addresses.csv`. Its 20,878 rows were downloaded on December 25, 2026 under the same license. The City refreshes the list weekly.
+The CDD layer gives each parcel one address, so other doors on the same lot are missing. The atlas and street viewer also search the City's [Master Addresses List](https://data.cambridgema.gov/d/vup6-kpwv), stored in `data/addresses.csv` under the same license. The parcel inventory above is unchanged.
 
-`python3 addresses.py` links 20,827 rows to a parcel in `walk/addresses.json.gz` and places the other 51 at the City's own coordinates with no lot. Most of those are parks, kiosks and utility equipment standing in a street. The rest carry a map-lot that does not name exactly one numbered parcel. The link uses the map-lot only, never proximity or a similar address. Search suggests a street when its name is misspelled. House numbers must match exactly. The parcel inventory above is unchanged. Use `--check` to verify the linked file, or `--fetch` to review a newer edition. Then run `python3 atlas.py --ui-only` and `python3 street_build.py`.
+`python3 addresses.py` links each address to a parcel in `walk/addresses.json.gz` by map-lot only, never by proximity or a similar address. About 50 addresses do not name exactly one numbered parcel. Most of those are parks, kiosks and utility equipment standing in a street. They keep the City's own coordinates and no lot. The script also places the result in the built atlas and walk, so new data needs no rebuild. Use `--check` to verify all of it.
+
+Search suggests a street when its name is misspelled. House numbers must match exactly. When a number does not exist, search lists the nearest real ones, and Enter will not open them.
+
+The City refreshes the list weekly. The [update workflow](.github/workflows/addresses.yml) downloads it every Tuesday, runs the project checks and opens a pull request if anything changed. To do the same by hand run `python3 addresses.py --fetch`.
 
 ## Review flags and intersection details
 

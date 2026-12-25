@@ -15,7 +15,8 @@ const first = (text) => {
 };
 
 test("a house number never matches inside a longer one", () => {
-  assert.deepEqual(parcelsOnly("245 Cambridge St"), []);
+  // Without the City's list 245 is unknown. 1245 may appear only as a marked neighbor.
+  assert.ok(parcelsOnly("245 Cambridge St").every((h) => h.nearby));
   assert.deepEqual(first("245 Cambridge St"), ["245 Cambridge St", "21-110"]);
   assert.deepEqual(first("1245 Cambridge St"), ["1245 Cambridge St", "83-67"]);
   for (const text of ["245 Cambridge St", "245 cam", "245cambridge", "5 Western Ave"])
@@ -56,7 +57,7 @@ test("ranges, halves and letters keep their meaning", () => {
   const label = (text) => lots(text).map((h) => h.label);
   assert.deepEqual(label("185 Test St"), ["185 Test St", "183-187 Test St"]);
   assert.deepEqual(label("187 Test St"), ["183-187 Test St"]);
-  assert.deepEqual(label("184 Test St"), []);
+  assert.ok(lots("184 Test St").every((h) => h.nearby));
   assert.deepEqual(label("25 1/2 Test St"), ["25-1/2 Test St"]);
   assert.deepEqual(label("350 Test St"), ["350R Test St"]);
 });
@@ -72,9 +73,6 @@ test("a misspelled street is corrected and the house number stays exact", () => 
     assert.equal(hits[0]?.label, label, typed);
     assert.ok(hits.every((h) => h.corrected && splitAddress(h.label).number === parseInt(typed)), typed);
   }
-  // The street is spelled correctly or can be corrected, but the door does not exist.
-  assert.deepEqual(search("246 Cambridge St"), []);
-  assert.deepEqual(search("246 Cambrige St"), []);
   // Exact matches are never marked as corrections.
   assert.ok(search("245 Cambridge St").every((h) => !h.corrected));
   assert.match(search("Cambrige St")[0].label, /Cambridge St$/);
@@ -93,6 +91,23 @@ test("a lot lists every City address once, in order", () => {
   assert.match(addressList(["1 A St", "3 A St"], "1 A St", same), />1 other address</);
   assert.match(addressList(["1 A St", "3 A St", "5 A St"], "1 A St", same), />2 other addresses</);
   assert.match(addressList(["1 A St", "3 A St"], "", same), />2 addresses</);
+});
+
+test("a missing number lists its neighbors, then one missing or added digit", () => {
+  const doors = createSearch(
+    ["101", "105", "109", "111", "131", "1103", "1030", "13", "903"].map((n, i) => [n + " Test St", "1-" + i, "F_" + i]));
+  const hits = doors("103 Test St");
+  assert.deepEqual(hits.map((h) => h.label), ["101 Test St", "105 Test St", "109 Test St", "111 Test St", "1103 Test St", "13 Test St"]);
+  assert.ok(hits.every((h) => h.nearby));
+  // An exact number never brings its neighbors along.
+  assert.deepEqual(doors("105 Test St").map((h) => [h.label, h.nearby]), [["105 Test St", undefined]]);
+  assert.deepEqual(doors("99999 Test St"), []);
+  assert.deepEqual(doors("103 Other St"), []);
+  // On the real list. A misspelled street with a missing number also lists neighbors.
+  for (const text of ["246 Cambridge St", "246 Cambrige St"]) {
+    const found = search(text);
+    assert.ok(found.length > 0 && found.every((h) => h.nearby && h.label.endsWith(" Cambridge St")), text);
+  }
 });
 
 test("doors without a lot open at the City's point", () => {

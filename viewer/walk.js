@@ -1013,7 +1013,7 @@ function controls() {
     const tunnels = !query || (query.length >= 3 && ["tunnels", "mittunnels", "statatunnels", "mit", "stata"].some(name => name.startsWith(query)));
     const matches=matchPlaces(query);
     // A named place is a real match. Skip spelling suggestions, such as State St for Stata.
-    if (hits[0]?.corrected && (campus.length || tunnels || matches.length)) hits = [];
+    if ((hits[0]?.corrected || hits[0]?.nearby) && (campus.length || tunnels || matches.length)) hits = [];
     found = hits;
     if (!hits.length) list.innerHTML = "<span>No match. Try another number, street or map–lot.</span>";
     else
@@ -1062,7 +1062,11 @@ function controls() {
       e.preventDefault();
       list.querySelector("button").focus();
     }
-    if (e.key === "Enter") list.querySelector("button")?.click();
+    if (e.key === "Enter") {
+      // A nearby number is a different address. Open it only when it is chosen.
+      const btn = list.querySelector("button");
+      if (!found[btn?.dataset.hit]?.nearby) btn?.click();
+    }
     if (e.key === "Escape") {
       list.replaceChildren();
       q.blur();

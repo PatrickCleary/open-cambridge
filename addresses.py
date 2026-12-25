@@ -1,11 +1,14 @@
 """Link the City's Master Addresses List to parcels for the street viewer's search."""
 import argparse
+import base64
 from collections import Counter
 import csv
 import gzip
+import hashlib
 import json
 from math import cos, pi, radians, sin, sqrt, tan, log
 from pathlib import Path
+import re
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -15,6 +18,7 @@ FIELDS = ["address_id", "full_addr", "maplot", "building_id", "type", "latitude"
 TABLE = ROOT / "data/addresses.csv"
 PARCELS = ROOT / "data/cambridge-parcels-fy2027.csv"
 OUTPUT = ROOT / "walk/addresses.json.gz"
+ATLAS, BUNDLE, WALK = ROOT / "Cambridge.html", ROOT / "walk/app.js", ROOT / "walk.html"
 
 
 # NAD83 Massachusetts Mainland State Plane (EPSG 2249), US survey feet.
@@ -55,6 +59,9 @@ def fetch():
         found = list(csv.DictReader(res.read().decode("utf-8-sig").splitlines()))
     if len(found) < 20000 or list(found[0]) != FIELDS:
         raise SystemExit("The address list changed shape. Review the source before updating.")
+    # A City export that lost rows should stop here, not empty the search.
+    if TABLE.is_file() and len(found) < 0.98 * len(rows(TABLE)):
+        raise SystemExit(f"Only {len(found)} addresses. Review the source before updating.")
     found.sort(key=lambda r: int(r["address_id"]))
     with TABLE.open("w", encoding="utf-8", newline="") as stream:
         out = csv.DictWriter(stream, FIELDS, lineterminator="\n")
@@ -77,22 +84,49 @@ def link(addresses, parcels):
     return linked, points, len(addresses) - len(linked) - len(points)
 
 
+def embed(write=True):
+    """Place the linked file in the built atlas and walk. The code in them stays the same,
+    so this matches a rebuild with atlas.py and street_build.py. Return stale file names."""
+    stale = []
+
+    def put(path, pattern, value):
+        old = path.read_bytes()
+        new, n = re.subn(pattern, lambda m: m[1] + value.encode(), old)
+        if n != 1:
+            raise SystemExit(f"Expected one address reference in {path.name}, found {n}")
+        if new != old:
+            stale.append(path.name)
+            if write:
+                path.write_bytes(new)
+
+    data = OUTPUT.read_bytes()
+    put(ATLAS, rb'(id="addresses">)[^<]*', base64.b64encode(data).decode())
+    put(BUNDLE, rb"(addresses\.json\.gz\?v=)[0-9a-f]{12}", hashlib.sha256(data).hexdigest()[:12])
+    put(WALK, rb"(walk/app\.js\?v=)[0-9a-f]{10}", hashlib.sha256(BUNDLE.read_bytes()).hexdigest()[:10])
+    return stale
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="Download a new edition of data/addresses.csv first")
-    parser.add_argument("--check", action="store_true", help="Compare the viewer file with the tables. Write nothing")
+    parser.add_argument("--check", action="store_true", help="Compare the viewer files with the tables. Write nothing")
     args = parser.parse_args()
     if args.fetch and args.check:
         parser.error("Choose --fetch or --check")
     if args.fetch:
         fetch()
     linked, points, skipped = link(rows(TABLE), rows(PARCELS))
+    current = OUTPUT.is_file() and json.loads(gzip.decompress(OUTPUT.read_bytes())) == linked + points
     if args.check:
-        if json.loads(gzip.decompress(OUTPUT.read_bytes())) != linked + points:
-            raise SystemExit("walk/addresses.json.gz is stale. Run python3 addresses.py")
+        stale = embed(write=False) if current else [OUTPUT.name]
+        if stale:
+            raise SystemExit(f"Stale: {', '.join(stale)}. Run python3 addresses.py")
     else:
-        raw = json.dumps(linked + points, separators=(",", ":"), ensure_ascii=False).encode()
-        OUTPUT.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
+        # Compressed bytes vary between zlib versions. Keep the file when its contents match.
+        if not current:
+            raw = json.dumps(linked + points, separators=(",", ":"), ensure_ascii=False).encode()
+            OUTPUT.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
+        embed()
     print(f"{len(linked)} addresses linked to a parcel, {len(points)} placed by point, {skipped} without a location.")
 
 
