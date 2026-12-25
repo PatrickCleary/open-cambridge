@@ -1,0 +1,76 @@
+name: Update addresses
+on:
+  schedule:
+    # The City refreshes its list on Mondays. Check the next morning.
+    - cron: "17 9 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-addresses
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Download the City's list
+        id: list
+        run: |
+          python3 addresses.py --fetch
+          if git diff --quiet; then
+            echo "No address changes this week." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      # A pull request opened by this workflow does not start the usual checks, so run them here.
+      - name: Check the project
+        if: steps.list.outputs.changed == 'true'
+        run: |
+          npm ci --prefix viewer --ignore-scripts --no-audit --no-fund
+          python3 check_project.py --viewer
+      # Only this step can write. It never merges.
+      - name: Open or refresh the pull request
+        if: steps.list.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          branch=update-addresses
+          read -r added removed _ < <(git diff --numstat -- data/addresses.csv)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          git add data/addresses.csv walk/addresses.json.gz Cambridge.html walk/app.js walk.html
+          git commit -m "Update the City address list"
+          gh auth setup-git
+          git push --force origin "$branch"
+          cat > "$RUNNER_TEMP/body.md" <<EOF
+          Weekly refresh of the City's [Master Addresses List](https://data.cambridgema.gov/d/vup6-kpwv).
+
+          \`data/addresses.csv\`: $added lines added and $removed removed. An edited address counts as one of each. The other files hold the same data for the atlas and walk.
+
+          The project checks passed in [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).
+          EOF
+          number=$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "$BASE" --head "$branch" --title "Update the City address list" --body-file "$RUNNER_TEMP/body.md"
+          fi
