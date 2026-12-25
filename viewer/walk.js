@@ -8,7 +8,8 @@ import { streetMaterials } from "./surfaces.js";
 import { afterRain } from "./rain.js";
 import { createLighting, lightName } from "./lighting.js";
 import { streetscape } from "./intersection.js";
-import { readCity } from "./context.js";
+import { dataFile, readCity } from "./context.js";
+import { addressesByLot, addressList, createSearch, norm, placeAddressTip, splitAddress } from "./addresses.mjs";
 import * as T from "three";
 import earcut from "earcut";
 import { createNavigator } from "./navigation.mjs";
@@ -34,14 +35,6 @@ const clean = (t) =>
     .replaceAll('"', "&quot;")
     .replaceAll("|", ", ");
 const fmt = (x) => Number(x).toLocaleString("en-US", { maximumFractionDigits: 1 });
-const norm = (s) =>
-  s
-    .toLowerCase()
-    .replace(/street\b/g, "st")
-    .replace(/avenue\b/g, "ave")
-    .replace(/road\b/g, "rd")
-    .replace(/massachusetts\b/g, "mass")
-    .replace(/[^a-z0-9]/g, "");
 const near = (b, x, y, r) => x + r >= b[0] && x - r <= b[2] && y + r >= b[1] && y - r <= b[3];
 const city = new T.Scene(),
   cam = new T.PerspectiveCamera(61, 1, 0.35, 1450),
@@ -699,7 +692,42 @@ function showMode() {
   $("raw").classList.toggle("on", state.plain);
   $("art").classList.toggle("on", !state.plain);
 }
-async function jump(i, initial = false, targetRow) {
+// Stand on the named street, short of the target and on the side that faces it.
+function approach(x, y, street) {
+  pos = targetPos(x, y, street);
+  const q = at();
+  if (q.dx * (y - q.y) - q.dy * (x - q.x) > 0) pos.dir *= -1;
+  const pos2 = nav.advance(pos, -Math.min(48, Math.max(18, pos.dist * 0.61)));
+  if (nav.sample(pos2).name === q.name) pos = pos2;
+}
+// Some doors have no lot, such as a park or kiosk in the street. Show the City's point alone.
+async function goPoint(x, y, address = "", building) {
+  releasePlace(false);
+  setWalk(false);
+  clearTurn();
+  $("detail").hidden = true;
+  $("search").value = "";
+  $("results").replaceChildren();
+  selected = -1;
+  chosen = null;
+  const target = (focusB = [x, y]);
+  approach(x, y, splitAddress(address).street);
+  const s = at();
+  state.yaw = ang(x - s.x, y - s.y);
+  const height = (building && byId.get(building)?.[1]) || 0;
+  state.tilt = clamp(Math.atan2(height * 0.42 - 5, Math.hypot(x - s.x, y - s.y)), 0.04, 0.42);
+  state.range = 155;
+  const link = "#point=" + Math.round(x) + "," + Math.round(y);
+  $("atlas").href = "Cambridge.html" + link;
+  showMode();
+  history.replaceState(null, "", link);
+  await loadBlock(true);
+  if (focusB !== target || !trees) return;
+  trees.visible = !state.roof;
+  notice((address || "Map location") + " · City map point, no lot", 2300);
+  dirty = true;
+}
+async function jump(i, initial = false, targetRow, address) {
   releasePlace(false);
   setWalk(false);
   clearTurn();
@@ -717,16 +745,13 @@ async function jump(i, initial = false, targetRow) {
     y = (target.box[1] + target.box[3]) / 2;
   }
   focusB = [x, y];
-  pos = targetPos(x, y, p[0]);
   if (i === home) {
     pos = nav.advance(nav.nearest(5855, -2447, { dx: 1, dy: 1 }), -30);
     x = 5899;
     y = -2469;
   } else {
-    let q = at();
-    if (q.dx * (y - q.y) - q.dy * (x - q.x) > 0) pos.dir *= -1;
-    const pos2 = nav.advance(pos, -Math.min(48, Math.max(18, pos.dist * 0.61)));
-    if (nav.sample(pos2).name === q.name) pos = pos2;
+    // A corner lot can have doors on two streets. Face the one that was searched.
+    approach(x, y, address ? splitAddress(address).street : p[0]);
   }
   const s = at();
   state.yaw = ang(x - s.x, y - s.y);
@@ -770,7 +795,7 @@ async function jump(i, initial = false, targetRow) {
   if (selected !== i || !trees) return;
   trees.visible = !state.roof;
   if (!initial && dist <= 470)
-    notice((p[0] || p[1]) + " · " + (state.roof ? "Roof view" : "From " + s.name), 2300);
+    notice((address || p[0] || p[1]) + " · " + (state.roof ? "Roof view" : "From " + s.name), 2300);
   dirty = true;
 }
 // Every selection gets its own destination node. A slow fetch for a previous
@@ -812,6 +837,11 @@ async function reportEvidence(panel, b, p) {
   review.href = "verify/?q=%23" + b[4];
   review.className = "reviewRow";
 }
+let doors = new Map();
+function showAddresses() {
+  const el = $("lotAddresses"), p = P[chosen?.[5][0]?.[0]];
+  if (el && p) el.innerHTML = addressList(doors.get(p[2]), p[0], clean);
+}
 function describe(b) {
   const changedBuilding = chosen !== b;
   chosen = b;
@@ -836,6 +866,7 @@ function describe(b) {
     (landmark ? '<p class="campusLinks"><a href="' + landmark.url + '">Explore ' + landmark.place +
       ' in 3D →</a>' + (landmark.id === "668-32" ?
       ' <a href="campus/?site=mit&view=tunnels">See the tunnels →</a>' : '') + '</p>' : "") +
+    '<div id="lotAddresses"></div>' +
     (b[2] === "BLDG" ? '<div id="walkEvidence" aria-live="polite"></div>' : "") +
     "<dl>" +
     (landmark ? line("Parcel address",site) : "") +
@@ -908,6 +939,7 @@ function describe(b) {
   html +=
     '<a href="https://www.cambridgema.gov/gis/3d/3ddata" target="_blank" rel="noopener">City GIS ↗</a></div>';
   $("parcel").innerHTML = html;
+  showAddresses();
   $("detail").hidden = false;
   if (changedBuilding) $("detail").scrollTop = 0;
   if ($("walkEvidence")) reportEvidence($("walkEvidence"), b, p);
@@ -933,6 +965,7 @@ function pick(x, y) {
   closeDetails();
 }
 function controls() {
+  placeAddressTip();
   const q = $("search"),
     list = $("results");
   for(const place of places){
@@ -947,7 +980,14 @@ function controls() {
     if(nearby)goPlace(nearby.id==="alewife"?placeFor("deck"):nearby).catch(error);
   };
   $("backToCity").onclick=()=>{setWalk(false);releasePlace()};
-  const keys = P.map((p) => [norm(p[0]), norm(p[1]), norm(p[2])]);
+  let search = createSearch(P), found = [];
+  // Search works from parcel labels alone until the City's fuller list arrives, or if it cannot load.
+  dataFile("walk/addresses.json.gz?v=@@ADDRESSES@@").then((addresses) => {
+    search = createSearch(P, addresses);
+    doors = addressesByLot(addresses);
+    showAddresses();
+    if (document.activeElement === q && q.value) results();
+  }).catch((e) => console.warn("Address list unavailable", e));
   function results() {
     const query = norm(q.value);
     list.replaceChildren();
@@ -966,42 +1006,37 @@ function controls() {
       ];
       hits = presets
         .map((s) => P.findIndex((p) => p[0] === s || p[0].endsWith(" " + s)))
-        .filter((i) => i !== -1);
-    } else {
-      const rank = (a) =>
-        a.includes(query) ? 0 : a.some((x) => x.startsWith(query)) ? 1 : a[0].includes(query) ? 2 : 3;
-      hits = keys
-        .map((a, i) => [rank(a), i])
-        .filter((a) => a[0] < 3)
-        .sort((a, b) => a[0] - b[0] || P[a[1]][0].localeCompare(P[b[1]][0], "en", { numeric: true }))
-        .slice(0, 30)
-        .map((a) => a[1]);
-    }
-    if (!hits.length) list.innerHTML = "<span>Try another street or map–lot.</span>";
+        .filter((i) => i !== -1)
+        .map((i) => ({ lot: i, label: P[i][0] }));
+    } else hits = search(q.value);
+    const campus = landmarks.filter(l => !query || (query.length >= 3 && l.search.split(" ").some(name => name.startsWith(query))));
+    const tunnels = !query || (query.length >= 3 && ["tunnels", "mittunnels", "statatunnels", "mit", "stata"].some(name => name.startsWith(query)));
+    const matches=matchPlaces(query);
+    // A named place is a real match. Skip spelling suggestions, such as State St for Stata.
+    if (hits[0]?.corrected && (campus.length || tunnels || matches.length)) hits = [];
+    found = hits;
+    if (!hits.length) list.innerHTML = "<span>No match. Try another number, street or map–lot.</span>";
     else
       list.innerHTML =
         (!query ? "<span>Explore a street</span>" : "") +
         hits
           .map(
-            (i) =>
-              '<button data-id="' +
-              i +
+            (h, n) =>
+              '<button data-hit="' +
+              n +
               '">' +
-              clean(P[i][0] || P[i][2]) +
+              clean(h.label || P[h.lot][2]) +
               "<small>" +
-              clean(P[i][1]) +
+              (h.point ? "Map location" : clean(P[h.lot][1])) +
               "</small></button>",
           )
           .join("");
-    const campus = landmarks.filter(l => !query || (query.length >= 3 && l.search.split(" ").some(name => name.startsWith(query))));
-    const tunnels = !query || (query.length >= 3 && ["tunnels", "mittunnels", "statatunnels", "mit", "stata"].some(name => name.startsWith(query)));
     if (campus.length || tunnels) {
       const link = (url, name, label) => '<button data-campus="' + url + '">' + name + '<small>' + label + '</small></button>';
       const items = campus.map(l => link(l.url,l.title,l.place)).join("") +
         (tunnels ? link("campus/?site=mit&view=tunnels","MIT tunnels","Cutaway") : "");
       list.innerHTML = (query ? "" : "<span>Explore a campus</span>") + items + (hits.length ? list.innerHTML : "");
     }
-    const matches=matchPlaces(query);
     if(matches.length){
       const items=matches.map(p=>'<button data-place="'+p.id+'">'+p.title+'<small>'+p.hint+'</small></button>').join("");
       list.innerHTML='<span>Walk here</span>'+items+(hits.length||campus.length||tunnels?list.innerHTML:"");
@@ -1052,7 +1087,13 @@ function controls() {
       q.blur();
       if (btn.dataset.place)goPlace(placeFor(btn.dataset.place)).catch(error);
       else if (btn.dataset.campus) location.assign(btn.dataset.campus);
-      else jump(+btn.dataset.id).catch(error);
+      else {
+        const { lot, label, building, point } = found[+btn.dataset.hit];
+        if (point) return void goPoint(...point, label, building).catch(error);
+        // Building IDs repeat, so only accept one that stands on this lot.
+        const target = building && B.find((b) => b[0] === building && b[2] === "BLDG" && b[5][0]?.[0] === lot);
+        jump(lot, false, target || undefined, label).catch(error);
+      }
     }
   };
   document.addEventListener("pointerdown", (e) => {
@@ -1346,6 +1387,8 @@ async function start() {
     releasePlace(false);
     state.plain = modes.includes("geometry");
     state.roof = modes.includes("roof");
+    const point = /^point=(-?\d{1,5}),(-?\d{1,5})$/.exec(loc);
+    if (point) return goPoint(+point[1], +point[2]);
     const index = P.findIndex((p) => p[2] === loc);
     const token = modes.find(mode => /^row-[1-9][0-9]*$/.test(mode));
     const candidate = token && byRow.get(Number(token.slice(4)));

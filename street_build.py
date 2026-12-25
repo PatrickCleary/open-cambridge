@@ -20,7 +20,8 @@ def main():
     (output/'sites.dat').write_bytes(gzip.compress(json.dumps(data,separators=(',',':'),ensure_ascii=False).encode(),compresslevel=6,mtime=0))
     subprocess.run([str(viewer/'node_modules/.bin/esbuild'),'walk.js','--minify','--bundle','--platform=browser','--outfile=../walk/app.js'],cwd=viewer,check=True)
     bundle=output/'app.js'
-    bundle.write_bytes(bundle.read_bytes().replace(b'@@SITES@@',hashlib.sha256((output/'sites.dat').read_bytes()).hexdigest()[:12].encode()))
+    bundle.write_bytes(bundle.read_bytes().replace(b'@@SITES@@',hashlib.sha256((output/'sites.dat').read_bytes()).hexdigest()[:12].encode())
+        .replace(b'@@ADDRESSES@@',hashlib.sha256((output/'addresses.json.gz').read_bytes()).hexdigest()[:12].encode()))
     v=hashlib.sha256((output/'app.js').read_bytes()).hexdigest()[:10]
     (root/'walk.html').write_text((viewer/'walk.html').read_text().replace('@@APP@@','walk/app.js?v='+v))
     subprocess.run([str(viewer/'node_modules/.bin/esbuild'),'streets.js','--minify','--bundle','--platform=browser','--outfile=../walk/traffic.js'],cwd=viewer,check=True)

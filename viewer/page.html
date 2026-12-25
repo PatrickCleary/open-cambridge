@@ -40,6 +40,9 @@ button,input,select,textarea,.caps,.kicker{font-family:Instrument,Arial,sans-ser
 .kicker,.caps{font-size:12px;text-transform:none;letter-spacing:.02em}
 button.primary,#job{background:#176e7b;color:white}
 dialog{background:#fcf4e5}
+button.addressLink, button.addressLink:hover { all: unset; cursor: pointer; font-size: 12px; opacity: .75; text-decoration: underline dotted; text-underline-offset: 3px; }
+button.addressLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#addressTip { position: fixed; inset: auto; margin: 0; padding: 8px 11px; border: 0; border-radius: 8px; background: #263752; color: white; font-size: 12px; line-height: 1.5; max-height: 220px; overflow: auto; box-shadow: 0 4px 16px #0004; }
 </style></head>
 <body><aside>
 <header><a href="index.html"><img width="37" height="37" src="home/block.svg" alt="">Open Cambridge</a></header>
@@ -71,7 +74,7 @@ dialog{background:#fcf4e5}
 <div class="float" id="legend"></div>
 <div id="bar"><span><i id="scale"></i><span id="dist"></span></span><span>Cambridge GIS · FY2027 parcels</span></div>
 <div id="loading">Preparing the Cambridge map…</div></main>
-<!-- earcut triangulation library
+<!-- earcut triangulation library, then MiniSearch
 @@LICENSE@@
 -->
-<script type="application/octet-stream" id="data">@@B64@@</script><script>@@JS@@</script></body></html>
+<script type="application/octet-stream" id="data">@@B64@@</script><script type="application/octet-stream" id="addresses">@@ADDRESSES@@</script><script>@@JS@@</script></body></html>
