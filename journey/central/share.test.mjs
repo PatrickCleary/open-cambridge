@@ -1,6 +1,7 @@
 // OC216 tests for share.mjs and its use with the real view controller. Node only, no DOM.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {shareLink, withoutPose, deliverLink, announce, MESSAGES} from './share.mjs'
 import {createViewController, parseShareURL} from './controller.mjs'
 
@@ -91,4 +92,10 @@ test('announce clears then writes, so a repeated message is spoken again; empty 
 
 test('every outcome has a message', () => {
   for (const k of ['shared', 'cancelled', 'copied', 'manual', 'reset']) assert.equal(typeof MESSAGES[k], 'string')
+})
+
+test('the page keeps a Share button wired to the link helpers', () => {
+  const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8')
+  assert.match(read('./index.html'), /<button id=share>Share<\/button>/)
+  assert.match(read('./view.mjs'), /el\('share'\)\.onclick/)
 })

@@ -1,4 +1,4 @@
-import {shareLink,withoutPose,announce,MESSAGES} from './share.mjs'
+import {shareLink,withoutPose,deliverLink,announce,MESSAGES} from './share.mjs'
 import {drawSplit,splitPixelRatio} from './split.mjs'
 import {addSky} from './environment.mjs'
 import {createViewController} from './controller.mjs'
@@ -98,6 +98,13 @@ ctrl.onChange((pose,reason)=>{
   notice('reset')
  })
 })
+el('share').onclick=async()=>{
+ const url=currentLink()
+ history.replaceState(null,'',url)
+ const result=await deliverLink(url,{nav:navigator,coarse:matchMedia('(pointer: coarse)').matches})
+ if(result==='manual')prompt('Copy link',url)
+ notice(result)
+}
 function resize(){renderer.setPixelRatio(splitPixelRatio(devicePixelRatio,Math.min(innerWidth,innerHeight),comparing));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();dirty=true}
 addEventListener('resize',resize);resize();ctrl.applyShareURL(location.href);refresh()
 addEventListener('hashchange',()=>{ctrl.stopCircle();ctrl.applyShareURL(location.href)})
