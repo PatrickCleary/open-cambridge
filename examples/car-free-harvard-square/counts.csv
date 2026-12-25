@@ -1,0 +1,48 @@
+place_and_year,group,morning_count,morning_model,evening_count,evening_model
+Turnaround beside burying ground 2026,recent,900,957,760,770
+Mass Ave southbound into the Square 2026,recent,683,665,519,508
+Peabody St northbound leaving the Square 2026,recent,472,736,598,894
+Garden St eastbound at Mass Ave 2026,recent,966,960,805,836
+Mass Ave southbound at Garden St 2026,recent,617,663,474,442
+JFK St northbound below Mt Auburn 2022,recent,652,679,667,734
+JFK St northbound into the Square 2022,recent,621,704,701,763
+Mt Auburn eastbound west of JFK 2022,recent,402,418,370,357
+Mt Auburn eastbound east of JFK 2022,recent,432,393,336,328
+Mt Auburn eastbound west of DeWolfe 2022,recent,535,533,500,491
+Mt Auburn eastbound east of DeWolfe 2022,recent,491,496,466,446
+DeWolfe southbound below Mt Auburn 2022,recent,363,349,352,349
+Mass Ave westbound at Arrow 2022,recent,310,327,459,409
+Putnam Ave northbound 2022,recent,258,254,272,296
+Trowbridge St northbound 2022,recent,215,165,224,196
+Kirkland westbound east of Quincy 2024,recent,237,304,279,292
+Kirkland eastbound east of Quincy 2024,recent,386,383,286,320
+Kirkland eastbound west of Quincy 2024,recent,491,314,256,230
+Kirkland westbound west of Quincy 2024,recent,127,36,187,75
+Quincy southbound below Kirkland 2024,recent,390,368,313,349
+Quincy northbound below Kirkland 2024,recent,175,169,251,223
+Mass Ave southbound below Porter 2026,recent,550,544,380,377
+Mass Ave northbound below Porter 2026,recent,429,404,730,708
+Mass Ave eastbound west of Prospect 2026,recent,293,359,241,289
+Mass Ave westbound west of Prospect 2026,recent,211,216,281,294
+Prospect southbound above Mass Ave 2026,recent,364,366,370,392
+Prospect northbound above Mass Ave 2026,recent,325,379,458,486
+Garden southbound below Huron 2026,recent,352,331,247,251
+Concord Ave westbound at Fawcett 2026,recent,570,570,425,425
+Concord Ave eastbound at Fawcett 2026,recent,632,632,606,606
+Mt Auburn westbound at Homer 2026,recent,637,636,785,784
+Mt Auburn eastbound at Homer 2026,recent,828,827,719,719
+Cambridge St eastbound at Springfield 2026,recent,586,564,519,494
+Cambridge St westbound at Springfield 2026,recent,503,486,576,546
+Concord Ave at Huron area 2023,recent,961,1021,961,972
+JFK St at the river 2010-17,"older, reduced 30%",1134,1141,959,1027
+Memorial Dr east of JFK 2010,"older, reduced 30%",1169,1041,1064,958
+Memorial Dr at Hingham,"older, reduced 30%",1378,1045,1378,1074
+Mason St,"older, reduced 30%",730,728,730,735
+Brattle St at Ash,"older, reduced 30%",145,64,145,153
+Broadway at Trowbridge 2013,"older, reduced 30%",479,503,567,560
+Cambridge St at Prescott,"older, reduced 30%",761,752,761,718
+Harvard St at Prescott,"older, reduced 30%",221,231,221,237
+Western Ave,"older, reduced 30%",842,799,842,804
+River St 2017,"older, reduced 30%",1015,1121,1015,1144
+Fresh Pond Pkwy 2017,"older, reduced 30%",2100,2059,2100,2101
+Mt Auburn at Traill 2013,"older, reduced 30%",520,554,634,679

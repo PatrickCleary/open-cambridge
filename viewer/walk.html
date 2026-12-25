@@ -257,6 +257,9 @@
         text-decoration: underline;
         text-underline-offset: 2px;
       }
+      button.addressLink, button.addressLink:hover { all: unset; cursor: pointer; font-size: 12px; opacity: .75; text-decoration: underline dotted; text-underline-offset: 3px; }
+      button.addressLink:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+      #addressTip { position: fixed; inset: auto; margin: 0; padding: 8px 11px; border: 0; border-radius: 8px; background: #263752; color: white; font-size: 12px; line-height: 1.5; max-height: 220px; overflow: auto; box-shadow: 0 4px 16px #0004; }
       #walkEvidence .reviewRow { text-decoration: none; }
       #walkEvidence .reviewRow:first-child { margin-top: 0; }
       #detail #close {

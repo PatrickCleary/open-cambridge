@@ -1,4 +1,5 @@
 import earcut from "earcut";
+import { addressesByLot, addressList, createSearch, placeAddressTip } from "./addresses.mjs";
 const $ = (id) => document.getElementById(id),
   map = $("map"),
   ink = $("labels").getContext("2d"),
@@ -33,8 +34,12 @@ let P,
   streets,
   bids,
   buildingOffset,
+  addresses,
+  doors,
   current = -1,
   foot = -1,
+  asked = "", // The searched address, shown when it has no lot
+  mark = null, // A searched location without a lot, in local feet
   home,
   queue,
   idx = -1,
@@ -477,6 +482,16 @@ function draw(pick = false) {
       seen.add(name);
     }
   }
+  if (mark) {
+    const [u, v] = project(...mark);
+    ink.beginPath();
+    ink.arc(u, v, 8, 0, 2 * Math.PI);
+    ink.lineWidth = 3;
+    ink.fillStyle = "#dc6231";
+    ink.strokeStyle = "#fffffb";
+    ink.fill();
+    ink.stroke();
+  }
   let step =
     [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]
       .filter((n) => n * k < 100)
@@ -541,7 +556,7 @@ function details() {
   const p = P[current],
     b = B[foot];
   const walk = location.protocol === "file:" ? "https://burhanazeem.github.io/open-cambridge/walk.html" : "walk.html";
-  const loc = p?.[16] || "F_766939_2960510";
+  const loc = p?.[16] || (mark ? "point=" + mark.map(Math.round).join() : "F_766939_2960510");
   $("street-start").href = walk + "#" + loc;
   $("roof-start").href = walk + "#" + loc + "~roof";
   let html = "";
@@ -557,7 +572,8 @@ function details() {
       esc(p[1]) +
       "</div><h2>" +
       esc(p[2] || "No linked address") +
-      "</h2><small>" +
+      "</h2>" +
+      "<div>" + addressList(doors.get(p[16]), p[2], esc) + "</div><small>" +
       esc(p[5] || "Use unknown") +
       (p[6] !== ""
         ? " · " +
@@ -612,6 +628,9 @@ function details() {
             : b
               ? "building"
               : "area";
+  } else if (mark) {
+    html = "<section><h2>" + esc(asked || "Map location") +
+      '</h2><p class="note">This is the City\'s map point for the address. No lot is linked to it.</p></section>';
   } else if (!b) {
     html =
       '<section><h2>3D Atlas</h2><div class="cols"><div><span class="value">12,920</span><small>Lots</small></div><div><span class="value">18,234</span><small>Building footprints</small></div></div><p>Switch to 2D to see lot boundaries.</p></section>' +
@@ -673,7 +692,10 @@ function details() {
   $("review").hidden = !p;
 }
 function focus() {
-  if (current < 0) {
+  if (mark) {
+    [x, y] = mark;
+    k = Math.min(width, height) / (width > 600 ? 770 : 550);
+  } else if (current < 0) {
     x = 0;
     y = 0;
     turn = 0;
@@ -692,9 +714,11 @@ function focus() {
   }
   render();
 }
-function select(i, j = -1, recenter = false) {
+function select(i, j = -1, recenter = false, address = "", point = null) {
   current = i;
   foot = j;
+  asked = address;
+  mark = point;
   $("list").replaceChildren();
   $("q").value = "";
   palette();
@@ -828,6 +852,7 @@ function task() {
   $("brief").showModal();
 }
 function controls() {
+  placeAddressTip();
   $("sources").innerHTML =
     "City of Cambridge GIS · " +
     Object.entries(sources)
@@ -933,67 +958,50 @@ function controls() {
     if (v.idx !== undefined) select(current, +v.idx);
     else if (v.site !== undefined) select(+v.site, foot);
   };
-  const normal = (s) =>
-    s
-      .toLowerCase()
-      .replace(/street\b/g, "st")
-      .replace(/avenue\b/g, "ave")
-      .replace(/road\b/g, "rd")
-      .replace(/massachusetts\b/g, "mass")
-      .replace(/[^a-z0-9]/g, "");
-  const keys = P.map((p) => [
-    normal(p[2]),
-    normal(p[1]),
-    normal(p[16]),
-    normal(p[0]),
-  ]);
+  const search = createSearch(P.map((p) => [p[2], p[1], p[16]]), addresses);
+  let hits = [];
   $("q").oninput = (e) => {
-    const q = normal(e.target.value);
-    if (!q) {
+    const typed = e.target.value.trim();
+    if (!typed) {
       $("list").replaceChildren();
       return;
     }
-    let hits = [];
-    keys.forEach((a, i) => {
-      const rank = a.includes(q)
-        ? 0
-        : a.some((t) => t.startsWith(q))
-          ? 1
-          : a.some((t) => t.includes(q))
-            ? 2
-            : 3;
-      if (rank < 3) hits.push([rank, i]);
-    });
-    hits.sort(
-      (a, b) =>
-        a[0] - b[0] ||
-        P[a[1]][2].localeCompare(P[b[1]][2], "en", { numeric: true }),
-    );
+    // A parcel GlobalID starts with eight hexadecimal digits.
+    const id = typed.replace(/[{}]/g, "").toUpperCase();
+    hits = /^[0-9A-F]{8}(-|$)/.test(id)
+      ? P.flatMap((p, i) => (p[0].replace(/[{}]/g, "").toUpperCase().startsWith(id) ? [{ lot: i, label: p[2] }] : []))
+      : [];
+    if (!hits.length) hits = search(typed, 32);
     $("list").innerHTML =
-      hits
-        .slice(0, 32)
-        .map(
-          ([r, i]) =>
-            '<button data-id="' +
-            i +
-            '">' +
-            esc(P[i][2] || P[i][16]) +
-            "<small>Map–lot " +
-            esc(P[i][1]) +
-            " · " +
-            esc(P[i][7]) +
-            "</small></button>",
-        )
-        .join("") ||
-      '<div style="padding:12px">No match. Try a street or map–lot code.</div>';
+        hits
+          .map(({ lot, label, point }, n) => {
+            const p = P[lot];
+            return (
+              '<button data-hit="' +
+              n +
+              '">' +
+              esc(label || p[16]) +
+              "<small>" +
+              (point ? "Map location" : "Map–lot " + esc(p[1]) + " · " + esc(p[7])) +
+              "</small></button>"
+            );
+          })
+          .join("") ||
+      '<div style="padding:12px">No match. Try another number, street or map–lot code.</div>';
   };
   $("q").onkeydown = (e) => {
-    if (e.key === "Enter") $("list").querySelector("button")?.click();
+    if (e.key === "Enter") {
+      // Open the first result, but never another street unless it is chosen.
+      const btn = $("list").querySelector("button");
+      if (!hits[btn?.dataset.hit]?.elsewhere) btn?.click();
+    }
     if (e.key === "Escape") $("list").replaceChildren();
   };
   $("list").onclick = (e) => {
     let el = e.target.closest("button");
-    if (el) select(+el.dataset.id, -1, true);
+    if (!el) return;
+    const { lot, label, point } = hits[+el.dataset.hit];
+    select(point ? -1 : lot, -1, true, label, point);
   };
   document.addEventListener("pointerdown", (e) => {
     if (!e.target.closest("#place")) $("list").replaceChildren();
@@ -1063,17 +1071,22 @@ function controls() {
   };
   window.addEventListener("resize", size);
 }
+async function unpack(id) {
+  const a = atob($(id).textContent);
+  const bytes = new Uint8Array(a.length);
+  for (let i = 0; i < a.length; i++) bytes[i] = a.charCodeAt(i);
+  return new Response(
+    new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
+  ).json();
+}
 async function start() {
   if (!gl)
     throw Error(
       "This atlas needs WebGL 2. Open it in a current browser with graphics acceleration enabled.",
     );
-  const a = atob($("data").textContent);
-  let bytes = new Uint8Array(a.length);
-  for (let i = 0; i < a.length; i++) bytes[i] = a.charCodeAt(i);
-  const data = await new Response(
-    new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
-  ).json();
+  const data = await unpack("data");
+  addresses = await unpack("addresses");
+  doors = addressesByLot(addresses);
   P = data.p;
   B = data.b;
   streets = data.s;
@@ -1105,6 +1118,8 @@ async function start() {
       render();
       return;
     }
+    const point = /^point=(-?\d{1,5}),(-?\d{1,5})$/.exec(loc);
+    if (point) return select(-1, -1, true, "", [+point[1], +point[2]]);
     let i = P.findIndex((r) => r[16] === loc);
     select(i, -1, true);
     if (["area", "building", "boundary", "overlay", "other"].includes(kind))

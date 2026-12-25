@@ -28,6 +28,16 @@ Open `data/cambridge-parcels-fy2027.csv` as UTF-8. Import identifiers as text, p
 - `screened_base_zones` includes each code whose combined area reaches the larger of 1 square foot and 0.1% of the feature area. This analyst-selected threshold separates possible mapping slivers for review. It has no legal status. Of 1,637 features touching multiple base codes, 935 have several codes reaching this threshold.
 - `pud_field_values` combines nonempty values from both PUD attributes of intersecting base features. `overlay_names` preserves all positive-area matches to the separate overlay layer, including compound source names and small fragments. 1,807 features have an overlay intersection. On 88, every individual overlay intersection falls below the threshold. A blank field can reflect a layer's scope or vintage. Check the ordinance for additional applicable provisions.
 
+## Address search
+
+The CDD layer gives each parcel one address, so other doors on the same lot are missing. The atlas and street viewer also search the City's [Master Addresses List](https://data.cambridgema.gov/d/vup6-kpwv), stored in `data/addresses.csv` under the same license. The parcel inventory above is unchanged.
+
+`python3 addresses.py` links each address to a parcel in `walk/addresses.json.gz` by map-lot only, never by proximity or a similar address. About 50 addresses do not name exactly one numbered parcel. Most of those are parks, kiosks and utility equipment standing in a street. They keep the City's own coordinates and no lot. The script also places the result in the built atlas and walk, so new data needs no rebuild. Use `--check` to verify all of it.
+
+Search suggests a street when its name is misspelled. House numbers must match exactly. When a number is not on the typed street, search lists the nearest real ones there, then the same number on a street with a longer name. Enter opens the first result, but never another street.
+
+The City refreshes the list weekly. To update this copy run `python3 addresses.py --fetch`, then `python3 check_project.py --viewer`.
+
 ## Review flags and intersection details
 
 `data/parcel-district-intersections.csv` contains 14,812 base and 2,329 overlay feature intersections with positive area. Each row has the parcel and district GlobalIDs, source layer name, square feet, percent of the entire parcel feature and a per-intersection threshold flag. Pure boundary contacts are omitted. The PUD columns preserve both source fields. The overlay rows preserve the source's overlap designation and article where present. The City maps some overlapping overlay districts as a single named polygon. Do not add base and overlay area percentages together.
