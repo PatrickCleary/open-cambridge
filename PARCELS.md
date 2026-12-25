@@ -34,9 +34,9 @@ The CDD layer gives each parcel one address, so other doors on the same lot are 
 
 `python3 addresses.py` links each address to a parcel in `walk/addresses.json.gz` by map-lot only, never by proximity or a similar address. About 50 addresses do not name exactly one numbered parcel. Most of those are parks, kiosks and utility equipment standing in a street. They keep the City's own coordinates and no lot. The script also places the result in the built atlas and walk, so new data needs no rebuild. Use `--check` to verify all of it.
 
-Search suggests a street when its name is misspelled. House numbers must match exactly. When a number does not exist, search lists the nearest real ones, and Enter will not open them.
+Search suggests a street when its name is misspelled. House numbers must match exactly. When a number is not on the typed street, search lists the nearest real ones there, then the same number on a street with a longer name. Enter will not open any of them.
 
-The City refreshes the list weekly. The [update workflow](.github/workflows/addresses.yml) downloads it every Tuesday, runs the project checks and opens a pull request if anything changed. To do the same by hand run `python3 addresses.py --fetch`.
+The City refreshes the list weekly. To update this copy run `python3 addresses.py --fetch`, then `python3 check_project.py --viewer`.
 
 ## Review flags and intersection details
 

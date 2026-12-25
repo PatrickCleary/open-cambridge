@@ -10,6 +10,7 @@ import { createLighting, lightName } from "./lighting.js";
 import { streetscape } from "./intersection.js";
 import { dataFile, readCity } from "./context.js";
 import { addressesByLot, addressList, createSearch, norm, placeAddressTip, splitAddress } from "./addresses.mjs";
+import { linkedBuilding, lotLink, searchedBuilding } from "./links.mjs";
 import * as T from "three";
 import earcut from "earcut";
 import { createNavigator } from "./navigation.mjs";
@@ -61,6 +62,7 @@ let renderer,
   ids = new Set(),
   selected = -1,
   chosen = null,
+  matched = null, // The building a search or link asked for, kept in the link while its card is closed
   focusB = null;
 let state = {
   yaw: 0,
@@ -616,13 +618,7 @@ function closeDetails() {
   updateLink();
 }
 function updateLink() {
-  if (P[selected])
-    history.replaceState(
-      null,
-      "",
-      "#" + P[selected][2] + (state.roof ? "~roof" : "") + (state.plain ? "~geometry" : "") +
-        (chosen?.[2] === "BLDG" && chosen[5][0]?.[0] === selected ? "~row-" + chosen[4] : ""),
-    );
+  if (P[selected]) history.replaceState(null, "", lotLink(selected, P[selected][2], state, chosen, matched));
 }
 function changeView(roof) {
   if (state.roof === roof) return;
@@ -737,6 +733,7 @@ async function jump(i, initial = false, targetRow, address) {
   const p = P[i];
   selected = i;
   chosen = null;
+  matched = targetRow || null;
   let x = p[3],
     y = p[4];
   const target = targetRow || p.main;
@@ -1094,9 +1091,7 @@ function controls() {
       else {
         const { lot, label, building, point } = found[+btn.dataset.hit];
         if (point) return void goPoint(...point, label, building).catch(error);
-        // Building IDs repeat, so only accept one that stands on this lot.
-        const target = building && B.find((b) => b[0] === building && b[2] === "BLDG" && b[5][0]?.[0] === lot);
-        jump(lot, false, target || undefined, label).catch(error);
+        jump(lot, false, searchedBuilding(B, { building, lot }), label).catch(error);
       }
     }
   };
@@ -1394,10 +1389,7 @@ async function start() {
     const point = /^point=(-?\d{1,5}),(-?\d{1,5})$/.exec(loc);
     if (point) return goPoint(+point[1], +point[2]);
     const index = P.findIndex((p) => p[2] === loc);
-    const token = modes.find(mode => /^row-[1-9][0-9]*$/.test(mode));
-    const candidate = token && byRow.get(Number(token.slice(4)));
-    const target = index >= 0 && candidate?.[2] === "BLDG" && candidate[5][0]?.[0] === index
-      ? candidate : undefined;
+    const { token, building: target } = linkedBuilding(modes, byRow, index);
     await jump(index >= 0 ? index : home, true, target);
     if (location.hash !== requestedHash) return;
     if (target && selected === index) describe(target);

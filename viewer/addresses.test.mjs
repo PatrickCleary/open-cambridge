@@ -110,6 +110,27 @@ test("a missing number lists its neighbors, then one missing or added digit", ()
   }
 });
 
+test("a missing number never opens the same number on another street", () => {
+  // Pleasant St has no 23 and Park Ave has no 9. Mt Pleasant St and Cottage Park Ave do.
+  for (const [text, street, other] of [
+    ["23 Pleasant St", " Pleasant St", "23 Mt Pleasant St"],
+    ["23 Plesant St", " Pleasant St", "23 Mt Pleasant St"],
+    ["9 Park Ave", " Park Ave", "9 Cottage Park Ave"],
+    ["7 Broadway", " Broadway", "7 Broadway Ter"],
+  ]) {
+    const found = search(text);
+    assert.ok(found.every((h) => h.nearby), text + " must be picked, not opened with Enter");
+    assert.match(found[0].label, new RegExp("^\\d+\\S*" + street + "$"), text);
+    const at = found.findIndex((h) => h.label === other);
+    assert.ok(at > 0, other + " is still offered");
+    assert.ok(found.slice(0, at).every((h) => h.label.endsWith(street)), other + " comes last");
+  }
+  // The other street opens normally when it is the one typed.
+  for (const text of ["23 Mt Pleasant St", "23 Mt Plesant St", "9 Cottage Park Ave"])
+    assert.ok(!search(text)[0].nearby, text);
+  assert.equal(search("31 Pleasant St")[0].label, "31 Pleasant St");
+});
+
 test("doors without a lot open at the City's point", () => {
   const points = addresses.filter((a) => !a[1]);
   assert.ok(points.length > 0);

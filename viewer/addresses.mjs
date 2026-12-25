@@ -1,6 +1,7 @@
 // Address search for the atlas and street viewer. House numbers match whole, so 245 never
 // finds 1245. MiniSearch corrects misspelled street names. It never sees a house number.
-// A number that does not exist lists its neighbors, marked nearby so Enter will not open one.
+// A number that is not on the typed street lists its neighbors, then the same number on a
+// street with a longer name. Both are marked nearby, so Enter will not open one.
 import MiniSearch from "minisearch";
 
 export const norm = (s) =>
@@ -45,16 +46,25 @@ function entry(label, lot, building, parcel, point = null) {
   };
 }
 
+// How well a street fits the typed name. 0 is the whole name, 1 starts that way, and 2 only
+// matches from a later word, as Mt Pleasant St does for Pleasant St.
+const NO_STREET = 3;
+function streetFit(e, key) {
+  const [name, raw] = e.streets;
+  if (name === key || raw === key) return 0;
+  if (name.startsWith(key) || raw.startsWith(key)) return 1;
+  return e.streets.some((s) => s.startsWith(key)) ? 2 : NO_STREET;
+}
+
+// Three ranks for each street fit, so a better street always comes first.
 function rankNumber(e, q) {
-  const at = e.number === null ? -1 : e.streets.findIndex((s) => s.startsWith(q.key));
-  if (at < 0) return NONE;
-  // Pleasant St comes before Mt Pleasant St, which only matches from its second word.
-  const later = at < 2 ? 0 : 3;
-  if (e.number === q.number && e.suffix === q.suffix) return later;
+  const fit = e.number === null ? NO_STREET : streetFit(e, q.key);
+  if (fit === NO_STREET) return NONE;
+  if (e.number === q.number && e.suffix === q.suffix) return fit * 3;
   if (q.suffix) return NONE;
-  if (e.number === q.number || e.end === q.number) return later + 1;
+  if (e.number === q.number || e.end === q.number) return fit * 3 + 1;
   const inside = e.end && q.number > e.number && q.number < e.end && (q.number - e.number) % 2 === 0;
-  return inside ? later + 2 : NONE;
+  return inside ? fit * 3 + 2 : NONE;
 }
 
 // List every address the City links to each lot, by loc_id, in street and number order.
@@ -147,7 +157,7 @@ export function createSearch(parcels, addresses = []) {
   function find(text, limit) {
     const typed = text.split(",")[0].trim();
     const query = norm(typed);
-    if (!query) return [];
+    if (!query) return { hits: [], others: [] };
     const { number, suffix, street } = splitAddress(typed);
     const q = { number, suffix: suffixKey(suffix), key: norm(street) };
     const digits = /^\d+$/.test(typed);
@@ -162,7 +172,10 @@ export function createSearch(parcels, addresses = []) {
       return !/^\d/.test(query) && e.text.includes(query) ? 4 : NONE;
     };
     const seen = new Set();
-    return entries
+    // The best fit among all streets, whether or not it has this number.
+    const best = number !== null && q.key
+      ? entries.reduce((fit, e) => (e.number === null ? fit : Math.min(fit, streetFit(e, q.key))), NO_STREET) : 0;
+    const hits = entries
       .map((e) => ({ e, r: rank(e) }))
       .filter((h) => h.r < NONE)
       .sort((a, b) =>
@@ -174,21 +187,19 @@ export function createSearch(parcels, addresses = []) {
         a.e.label.localeCompare(b.e.label, "en", { numeric: true }))
       .filter(({ e }) => e.point || (!seen.has(e.lot) && seen.add(e.lot)))
       .slice(0, limit)
-      .map(({ e }) => ({ lot: e.lot, label: e.label, building: e.building, point: e.point }));
+      .map(({ e, r }) => ({ hit: { lot: e.lot, label: e.label, building: e.building, point: e.point }, r }));
+    // 23 is on Mt Pleasant St but not on Pleasant St. That is another street, not a match.
+    const missed = number !== null && q.key && hits.length > 0 && Math.floor(hits[0].r / 3) > best;
+    return { hits: missed ? [] : hits.map((h) => h.hit), others: missed ? hits.map((h) => h.hit) : [] };
   }
   // Real doors for a number that is not on the street. Up to four neighbors, nearest first,
   // then up to two that are one missing or added digit away.
   function neighbors(number, street) {
     const key = norm(street);
     if (key.length < 3) return [];
-    const onStreet = entries.filter((e) => e.number !== null && e.streets.some((s) => s.startsWith(key)));
-    const closest = (test) => {
-      const found = onStreet.filter(test);
-      return found.length ? found : null;
-    };
-    // Prefer the street exactly as typed, then one that starts that way, then a later word.
-    const doors = closest((e) => e.streets[0] === key || e.streets[1] === key)
-      ?? closest((e) => e.streets[0].startsWith(key) || e.streets[1].startsWith(key)) ?? onStreet;
+    const fits = [[], [], [], []];
+    for (const e of entries) if (e.number !== null) fits[streetFit(e, key)].push(e);
+    const doors = fits.slice(0, NO_STREET).find((list) => list.length) ?? [];
     const gap = (e) => Math.abs(e.number - number);
     const pick = (list, count, chosen) => {
       for (const e of list) {
@@ -209,16 +220,22 @@ export function createSearch(parcels, addresses = []) {
       .map((e) => ({ lot: e.lot, label: e.label, building: e.building, point: e.point, nearby: true }));
   }
   return function search(text, limit = 30) {
-    const hits = find(text, limit);
+    const { hits, others } = find(text, limit);
     if (hits.length) return hits;
     const typed = text.split(",")[0].trim();
     const { number, suffix, street } = splitAddress(typed);
     const door = number === null ? "" : number + suffix + " ";
-    const names = spell(street);
+    // Plesant St fits both Pleasant St and Mt Pleasant St. Correct to the plain name, and
+    // offer the longer one only as another street.
+    const all = spell(street);
+    const names = all.filter((name) => !all.some((plain) => name.endsWith(" " + plain)));
     const corrected = names
-      .flatMap((name) => find(door + name, limit))
+      .flatMap((name) => find(door + name, limit).hits)
       .slice(0, limit)
       .map((hit) => ({ ...hit, corrected: true }));
-    return corrected.length || number === null ? corrected : neighbors(number, names[0] ?? street);
+    if (corrected.length || number === null) return corrected;
+    const elsewhere = names.length ? find(door + names[0], limit).others : others;
+    return [...neighbors(number, names[0] ?? street), ...elsewhere.map((hit) => ({ ...hit, nearby: true }))]
+      .slice(0, limit);
   };
 }
