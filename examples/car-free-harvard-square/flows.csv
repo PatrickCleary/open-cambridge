@@ -1,0 +1,33 @@
+street,direction,peak,rough_limit_per_hour,today,brattle_block_only,outline,outline_buses_in_tunnel,outline_church_st_open,garden_st_corner_closed_too,tunnel_option_low,tunnel_option_high
+Turnaround by the Old Burying Ground,into Peabody St,morning,1100,955,895,1270,1235,1260,0,1220,1245
+Turnaround by the Old Burying Ground,into Peabody St,evening,1100,770,730,1160,1105,1155,0,1070,1145
+Hawthorn St,southbound,morning,350,295,280,435,435,325,470,425,445
+Hawthorn St,southbound,evening,350,250,220,335,330,280,405,300,365
+Mason St,eastbound,morning,700,510,490,680,645,675,400,595,695
+Mason St,eastbound,evening,700,535,470,745,675,740,460,595,755
+Ash St,northbound,morning,350,195,210,330,325,325,310,270,375
+Ash St,northbound,evening,350,265,280,355,380,355,335,355,400
+Garden St at Appian Way,eastbound,morning,1100,960,1000,1030,1005,1015,0,1000,1005
+Garden St at Appian Way,eastbound,evening,1100,835,845,940,900,940,0,855,935
+Mt Auburn St at DeWolfe St,eastbound,morning,750,535,550,625,695,625,975,670,720
+Mt Auburn St at DeWolfe St,eastbound,evening,750,490,515,605,690,610,910,660,740
+Plympton St near the river,northbound,morning,600,460,455,505,620,515,655,560,685
+Plympton St near the river,northbound,evening,600,500,495,510,640,515,660,605,685
+DeWolfe St near the river,southbound,morning,600,350,310,490,485,470,470,445,530
+DeWolfe St near the river,southbound,evening,600,350,340,470,470,465,440,435,510
+Bennett St at Eliot St,westbound,morning,350,55,70,285,0,290,270,0,0
+Bennett St at Eliot St,westbound,evening,350,35,65,315,0,315,305,0,0
+Quincy St,northbound,morning,700,200,205,385,435,385,395,365,495
+Quincy St,northbound,evening,700,325,340,555,585,555,555,470,705
+Broadway at Trowbridge St,westbound,morning,700,150,155,315,360,315,295,290,420
+Broadway at Trowbridge St,westbound,evening,700,260,265,475,510,475,490,425,590
+Trowbridge St,northbound,morning,700,55,50,225,265,225,295,205,330
+Trowbridge St,northbound,evening,700,90,90,325,345,320,395,260,445
+Memorial Dr west of JFK St,southbound,morning,1700,630,555,815,790,605,1065,750,820
+Memorial Dr west of JFK St,southbound,evening,1700,395,370,550,530,420,785,480,580
+Memorial Dr west of JFK St,northbound,morning,1700,415,440,545,675,535,560,620,720
+Memorial Dr west of JFK St,northbound,evening,1700,445,510,615,750,605,590,655,840
+Cambridge St underpass,eastbound,morning,1400,1010,975,1100,1120,1090,0,1110,1130
+Cambridge St underpass,eastbound,evening,1400,840,825,915,930,910,0,920,935
+Church St,westbound,morning,350,0,10,0,0,260,0,0,0
+Church St,westbound,evening,350,0,5,0,0,145,0,0,0
